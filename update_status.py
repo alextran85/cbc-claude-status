@@ -51,7 +51,7 @@ TEXT_LIMIT = 3800            # Discord allows 4000 characters of text per messag
 # A line across the card with roomy gaps above and below it, and an empty
 # gap with no line. Sizes follow the board in the official Claude Discord.
 DIVIDER = {"type": SEPARATOR, "divider": True, "spacing": 2}
-GAP = {"type": SEPARATOR, "divider": False, "spacing": 1}
+GAP = {"type": SEPARATOR, "divider": False, "spacing": 2}
 
 
 def text(content):
