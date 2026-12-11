@@ -19,7 +19,9 @@ card = u.build_card(ok, now)
 words = u.card_text(card)
 assert card["type"] == u.CONTAINER and card["accent_color"] == 0x3BA55D
 assert card["components"][0]["content"].endswith("All Systems Operational")
-assert [p["type"] for p in card["components"]].count(u.SEPARATOR) == 1
+seps = [p for p in card["components"] if p["type"] == u.SEPARATOR]
+assert [s["divider"] for s in seps] == [True, False]   # one line, then a gap above the footer
+assert card["components"][-2] == u.GAP and card["components"][-1]["content"].startswith("-# Last updated")
 assert "Claude on Cloud Platforms" not in words
 assert words.count("operational") == 9
 assert "operational\n\n" in words                 # a blank line between services
@@ -36,7 +38,7 @@ bad["incidents"] = [{"name": "Elevated errors for multiple models", "status": "i
 card2 = u.build_card(bad, now)
 words2 = u.card_text(card2)
 assert card2["accent_color"] == 0xE67E22 and "partial outage" in words2
-assert [p["type"] for p in card2["components"]].count(u.SEPARATOR) == 2
+assert [p["type"] for p in card2["components"]].count(u.SEPARATOR) == 3
 assert len(words2) < 4000 and len(card2["components"]) < 40
 print(words2)
 

@@ -48,6 +48,12 @@ TEXT, SEPARATOR, CONTAINER = 10, 14, 17   # Discord component types
 TEXT_LIMIT = 3800            # Discord allows 4000 characters of text per message
 
 
+# A line across the card with roomy gaps above and below it, and an empty
+# gap with no line. Sizes follow the board in the official Claude Discord.
+DIVIDER = {"type": SEPARATOR, "divider": True, "spacing": 2}
+GAP = {"type": SEPARATOR, "divider": False, "spacing": 1}
+
+
 def text(content):
     return {"type": TEXT, "content": content}
 
@@ -62,7 +68,7 @@ def build_card(summary, now=None):
     parts = [
         text(f"# {emoji} {status['description']}"),
         text(f"For more information, visit\n**[status.claude.com]({PAGE_URL})**"),
-        {"type": SEPARATOR, "divider": True, "spacing": 1},
+        DIVIDER,
     ]
 
     news = []
@@ -79,7 +85,7 @@ def build_card(summary, now=None):
         news.append(f"\U0001F535 **Maintenance: [{m['name']}]({link})**")
     if news:
         parts.append(text("\n\n".join(news)[:1500]))
-        parts.append({"type": SEPARATOR, "divider": True, "spacing": 1})
+        parts.append(DIVIDER)
 
     rows = []
     for comp in summary["components"]:
@@ -93,6 +99,7 @@ def build_card(summary, now=None):
     services = "## Components\n" + "\n\n".join(rows)
     parts.append(text(services[:TEXT_LIMIT - used - 100]))
 
+    parts.append(GAP)
     parts.append(text(f"-# Last updated <t:{int(now.timestamp())}:R> "
                       "\u00B7 auto-updated from status.claude.com"))
 
