@@ -2,10 +2,10 @@ name: Claude status board
 
 on:
   schedule:
-    # Every 30 minutes, at 17 and 47 past the hour. GitHub is busiest on the
-    # hour and half hour, so off minutes start more reliably. Runs can still
-    # start some minutes late.
-    - cron: "17,47 * * * *"
+    # Every 30 minutes, on the hour and the half hour (times are UTC, which
+    # makes no difference for a half-hourly timer). GitHub starts scheduled
+    # runs when it has room, so a run can begin some minutes late.
+    - cron: "0,30 * * * *"
   workflow_dispatch:
   push:
     branches: [main]

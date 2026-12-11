@@ -27,8 +27,8 @@ never post a new card, so the channel can't fill up by accident.
 
 ## Upkeep
 
-- The timer runs every 30 minutes, at 17 and 47 past the hour (GitHub can
-  start it some minutes late). To change how often, edit the `cron` line in
+- The timer runs every 30 minutes, on the hour and the half hour (GitHub
+  can start it some minutes late). To change how often, edit the `cron` line in
   `.github/workflows/status.yml`.
 - GitHub pauses scheduled workflows after 60 days without repo activity.
   Any commit, or pressing Enable on the workflow page, starts it again.
