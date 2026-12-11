@@ -15,18 +15,20 @@ source of truth is https://status.claude.com.
 1. In Discord, create a webhook in the channel that should hold the card.
 2. In this repo, add the webhook address as an Actions secret named
    `DISCORD_WEBHOOK_URL`. Treat it like a password and never commit it.
-3. Run the workflow once by hand (Actions > Claude status board > Run
-   workflow). It posts the card and prints the message id in the log.
-4. Save that id as an Actions variable named `DISCORD_MESSAGE_ID`.
+3. Push any commit, or run the workflow once by hand (Actions > Claude
+   status board > Run workflow). It posts the card.
+4. Save the id of that Discord message in `message_id.txt` and push. The id
+   is not a secret: without the webhook address it does nothing.
 
-From then on the timer edits that one message.
+From then on every run edits that one message. Runs started by the timer
+never post a new card, so the channel can't fill up by accident.
 
 ## Upkeep
 
 - GitHub runs the timer about every 5 to 15 minutes.
 - GitHub pauses scheduled workflows after 60 days without repo activity.
   Any commit, or pressing Enable on the workflow page, starts it again.
-- If the card is deleted, clear `DISCORD_MESSAGE_ID` and repeat steps 3 and 4.
+- If the card is deleted, empty `message_id.txt`, push, and repeat step 4.
 
 ## Test
 

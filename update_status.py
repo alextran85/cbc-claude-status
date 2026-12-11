@@ -5,11 +5,14 @@ webhook message in place, like the board in the official Claude Discord.
 
 Environment:
   DISCORD_WEBHOOK_URL  webhook of the channel (a secret, never commit it)
-  DISCORD_MESSAGE_ID   id of the board message; leave empty on the first run
-                       and the script posts the board and prints its id
+  DISCORD_MESSAGE_ID   optional, overrides the id saved in message_id.txt
   ALLOW_POST           "1" lets the script post a new board when no message
                        id is saved yet. The workflow sets it only for runs
-                       started by hand, so the timer can never post twice.
+                       started by a push or by hand, so the timer can never
+                       post twice.
+
+The id of the board message lives in message_id.txt next to this script.
+It is not a secret: without the webhook address it does nothing.
 """
 import json
 import os
@@ -90,15 +93,26 @@ def http(method, url, payload=None):
         return json.loads(raw) if raw else {}
 
 
+def saved_message_id():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "message_id.txt")
+    try:
+        with open(path, encoding="utf-8") as f:
+            value = f.read().strip()
+    except FileNotFoundError:
+        return ""
+    return value if value.isdigit() else ""
+
+
 def main():
     webhook = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
-    message_id = os.environ.get("DISCORD_MESSAGE_ID", "").strip()
+    message_id = os.environ.get("DISCORD_MESSAGE_ID", "").strip() or saved_message_id()
     if not webhook:
         print("DISCORD_WEBHOOK_URL is not set yet, nothing to do")
         return
     if not message_id and os.environ.get("ALLOW_POST", "") != "1":
-        print("No DISCORD_MESSAGE_ID saved yet. Run the workflow by hand "
-              "once to post the board, then save its id.")
+        print("No message id saved yet. Push a commit or run the workflow "
+              "by hand once to post the board, then save its id in "
+              "message_id.txt.")
         return
 
     payload = {"embeds": [build_embed(http("GET", SUMMARY_URL))],
@@ -110,7 +124,7 @@ def main():
     else:
         payload["username"] = "Claude Status"
         msg = http("POST", f"{webhook}?wait=true", payload)
-        print(f"Board posted. Save this as DISCORD_MESSAGE_ID: {msg['id']}")
+        print(f"Board posted. Save this id in message_id.txt: {msg['id']}")
 
 
 if __name__ == "__main__":

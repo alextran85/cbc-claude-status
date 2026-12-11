@@ -4,10 +4,12 @@ on:
   schedule:
     - cron: "*/5 * * * *"   # GitHub runs this about every 5 to 15 minutes
   workflow_dispatch:
+  push:
+    branches: [main]
 
 concurrency:
   group: status-board
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions: {}
 
@@ -23,5 +25,4 @@ jobs:
       - run: python update_status.py
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          DISCORD_MESSAGE_ID: ${{ vars.DISCORD_MESSAGE_ID }}
-          ALLOW_POST: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+          ALLOW_POST: ${{ github.event_name != 'schedule' && '1' || '0' }}
