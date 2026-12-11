@@ -1,0 +1,27 @@
+name: Claude status board
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # GitHub runs this about every 5 to 15 minutes
+  workflow_dispatch:
+
+concurrency:
+  group: status-board
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python update_status.py
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_MESSAGE_ID: ${{ vars.DISCORD_MESSAGE_ID }}
+          ALLOW_POST: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
