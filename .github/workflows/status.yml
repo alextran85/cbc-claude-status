@@ -2,9 +2,10 @@ name: Claude status board
 
 on:
   schedule:
-    # Once an hour, at 17 minutes past. GitHub is busiest on the hour, so an
-    # off minute starts more reliably. Runs can still start some minutes late.
-    - cron: "17 * * * *"
+    # Every 30 minutes, at 17 and 47 past the hour. GitHub is busiest on the
+    # hour and half hour, so off minutes start more reliably. Runs can still
+    # start some minutes late.
+    - cron: "17,47 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
