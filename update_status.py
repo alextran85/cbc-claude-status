@@ -1,7 +1,8 @@
 """Keep one message in a Discord channel showing the live Claude status.
 
 Reads the public status feed at status.claude.com and edits a single
-webhook message in place, like the board in the official Claude Discord.
+webhook message in place, laid out like the board in the official Claude
+Discord: a heading, a divider and one spaced line per service.
 
 Environment:
   DISCORD_WEBHOOK_URL  webhook of the channel (a secret, never commit it)
@@ -17,6 +18,7 @@ It is not a secret: without the webhook address it does nothing.
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
@@ -41,45 +43,65 @@ COMPONENT = {
 }
 
 
-def build_embed(summary, now=None):
+IS_COMPONENTS_V2 = 1 << 15   # message flag: the message is built from components
+TEXT, SEPARATOR, CONTAINER = 10, 14, 17   # Discord component types
+TEXT_LIMIT = 3800            # Discord allows 4000 characters of text per message
+
+
+def text(content):
+    return {"type": TEXT, "content": content}
+
+
+def build_card(summary, now=None):
+    """Build the card: a container with a heading, a divider, the incidents,
+    one spaced line per service and a small "last updated" line."""
     now = now or datetime.now(timezone.utc)
     status = summary["status"]
-    emoji, color = INDICATOR.get(status["indicator"], ("⚪", 0x99AAB5))
+    emoji, color = INDICATOR.get(status["indicator"], ("\u26AA", 0x99AAB5))
 
-    lines = [f"For more information, visit [status.claude.com]({PAGE_URL})", ""]
+    parts = [
+        text(f"# {emoji} {status['description']}"),
+        text(f"For more information, visit\n**[status.claude.com]({PAGE_URL})**"),
+        {"type": SEPARATOR, "divider": True, "spacing": 1},
+    ]
 
+    news = []
     for inc in summary.get("incidents", []):
         latest = (inc.get("incident_updates") or [{}])[0]
         body = (latest.get("body") or "").strip()
         if len(body) > 300:
             body = body[:297] + "..."
         link = inc.get("shortlink") or PAGE_URL
-        lines.append(f"**[{inc['name']}]({link})**")
-        lines.append(f"{inc.get('status', '').replace('_', ' ').capitalize()}: {body}")
-        lines.append("")
-
+        state = inc.get("status", "").replace("_", " ").capitalize()
+        news.append(f"**[{inc['name']}]({link})**\n{state}: {body}")
     for m in summary.get("scheduled_maintenances", []):
         link = m.get("shortlink") or PAGE_URL
-        lines.append(f"\U0001F535 **Maintenance: [{m['name']}]({link})**")
-        lines.append("")
+        news.append(f"\U0001F535 **Maintenance: [{m['name']}]({link})**")
+    if news:
+        parts.append(text("\n\n".join(news)[:1500]))
+        parts.append({"type": SEPARATOR, "divider": True, "spacing": 1})
 
-    lines.append("**Components**")
+    rows = []
     for comp in summary["components"]:
         if comp.get("group"):  # a group header, its members are listed on their own
             continue
         if comp.get("only_show_if_degraded") and comp["status"] == "operational":
             continue
-        c_emoji, words = COMPONENT.get(comp["status"], ("⚪", comp["status"]))
-        lines.append(f"{c_emoji} **{comp['name']}** — {words}")
+        c_emoji, words = COMPONENT.get(comp["status"], ("\u26AA", comp["status"]))
+        rows.append(f"{c_emoji} **{comp['name']}** \u2014 {words}")
+    used = sum(len(p.get("content", "")) for p in parts)
+    services = "## Components\n" + "\n\n".join(rows)
+    parts.append(text(services[:TEXT_LIMIT - used - 100]))
 
-    return {
-        "title": f"{emoji} {status['description']}",
-        "url": PAGE_URL,
-        "description": "\n".join(lines)[:4096],
-        "color": color,
-        "footer": {"text": "Last updated · auto-updated from status.claude.com"},
-        "timestamp": now.isoformat(),
-    }
+    parts.append(text(f"-# Last updated <t:{int(now.timestamp())}:R> "
+                      "\u00B7 auto-updated from status.claude.com"))
+
+    return {"type": CONTAINER, "accent_color": color, "components": parts}
+
+
+def card_text(card):
+    """All the words on a card, for tests and logs."""
+    return "\n".join(p["content"] for p in card["components"] if p["type"] == TEXT)
 
 
 def http(method, url, payload=None):
@@ -88,9 +110,14 @@ def http(method, url, payload=None):
         "Content-Type": "application/json",
         "User-Agent": "claude-status-board (Discord webhook)",
     })
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        raw = resp.read()
-        return json.loads(raw) if raw else {}
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            raw = resp.read()
+            return json.loads(raw) if raw else {}
+    except urllib.error.HTTPError as err:
+        # Show the server's reason. Never print the url: the webhook address is a secret.
+        detail = err.read().decode("utf-8", "replace")[:1000]
+        sys.exit(f"{method} failed with HTTP {err.code}: {detail}")
 
 
 def saved_message_id():
@@ -115,15 +142,22 @@ def main():
               "message_id.txt.")
         return
 
-    payload = {"embeds": [build_embed(http("GET", SUMMARY_URL))],
+    # The card is built from components, which a plain channel webhook may
+    # send when with_components is on. Clearing content and embeds lets an
+    # older embed-style card be switched over in place.
+    payload = {"flags": IS_COMPONENTS_V2,
+               "components": [build_card(http("GET", SUMMARY_URL))],
+               "content": None, "embeds": [],
                "allowed_mentions": {"parse": []}}
 
     if message_id:
-        http("PATCH", f"{webhook}/messages/{message_id}", payload)
+        http("PATCH", f"{webhook}/messages/{message_id}?with_components=true", payload)
         print("Board updated")
     else:
-        payload["username"] = "Claude Status"
-        msg = http("POST", f"{webhook}?wait=true", payload)
+        post = {"flags": payload["flags"], "components": payload["components"],
+                "allowed_mentions": payload["allowed_mentions"],
+                "username": "Claude Status"}
+        msg = http("POST", f"{webhook}?wait=true&with_components=true", post)
         print(f"Board posted. Save this id in message_id.txt: {msg['id']}")
 
 
