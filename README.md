@@ -3,8 +3,8 @@
 Keeps one message in a Discord channel showing the live status of Claude
 services, read from the public feed at https://status.claude.com.
 
-A scheduled GitHub Actions workflow runs `update_status.py` every few
-minutes. The script edits the same webhook message in place, so the channel
+A scheduled GitHub Actions workflow runs `update_status.py` once an
+hour. The script edits the same webhook message in place, so the channel
 always holds one current card instead of a stream of posts. The card is laid
 out like the one in the official Claude Discord: a heading, a divider and one
 spaced line per service.
@@ -27,7 +27,9 @@ never post a new card, so the channel can't fill up by accident.
 
 ## Upkeep
 
-- GitHub runs the timer about every 5 to 15 minutes.
+- The timer runs once an hour, at 17 minutes past (GitHub can start it some
+  minutes late). To change how often, edit the `cron` line in
+  `.github/workflows/status.yml`.
 - GitHub pauses scheduled workflows after 60 days without repo activity.
   Any commit, or pressing Enable on the workflow page, starts it again.
 - If the card is deleted, empty `message_id.txt`, push, and repeat step 4.
